@@ -15,7 +15,7 @@
 // 落点：无文件落盘；冷却时间戳存 plugin_kv 'state'（daemon start 恢复/通知后保存）。
 // ============================================================
 
-const { StickDaemon } = require('./lib/stick')
+const { StickDaemon, shouldInviteReturn } = require('./lib/stick')
 const { computeSprintWindow } = require('./lib/sprint')
 const { planToday } = require('./lib/today-plan')
 
@@ -64,6 +64,13 @@ function buildQuietHoursChecker(values) {
   }
 }
 
+/** 每日触达上限解析（D3，stick_daily_cap）：>0 生效；0=不设上限（可关）；非法值回退缺省 2 */
+function resolveDailyCap(values) {
+  const raw = Number(values && values.stick_daily_cap)
+  if (!Number.isFinite(raw)) return 2
+  return raw > 0 ? Math.floor(raw) : 0
+}
+
 /** 构建触达守护（参数读插件配置，声明缺省已由宿主合并） */
 async function buildDaemon() {
   let values = {}
@@ -73,11 +80,18 @@ async function buildDaemon() {
 
   return new StickDaemon({
     getDueCount: async () => {
-      // 催办口径：有作答史且已到期的文档数——stats dueBreakdown 节单源，禁自拼 SQL
+      // 催办口径：有作答史且已到期且逾期 ≤14 天老化窗（D2 债→雾：超窗入重学清单，出催办）
+      // ——stats dueBreakdown 节单源，禁自拼 SQL
       const b = (await studyStats(['dueBreakdown'])).dueBreakdown || {}
       return Number(b.dueWithHistory) || 0
     },
     isQuietHour: buildQuietHoursChecker(values),
+    // D3 每日触达上限：当日记数存 plugin_kv 'state'（stick 与缺席回归邀约共享同一计数）
+    dailyCap: resolveDailyCap(values),
+    dailyState: {
+      load: () => context.storage.get('state', 'dailyNotifyCount'),
+      save: (rec) => context.storage.set('state', 'dailyNotifyCount', rec),
+    },
     notify: async (dueCount) => {
       // 正文附最薄弱 Top1 与今日进度；冲刺窗口内升级为「距考试 N 天」考前语境。
       // 尾注片段走 $t{} 语义键（宿主 notify 通道按 locale 解析，params 插值）
@@ -137,6 +151,42 @@ async function startDaemon() {
   await daemon.start()
 }
 
+/** 缺席回归邀约（D3 触达长期化）：连续 ≥7 天无作答（stats streak.lastAttemptAt 判定）且
+ *  距上次邀约 ≥7 天（独立冷却，plugin_kv 'state'）→ 一次温和邀约通知。共享 stick 的
+ *  每日触达上限与免打扰时段；从未作答不邀约（冷启动按覆盖优先引导，不属缺席）；
+ *  中断是常态——文案禁恐吓措辞（$t 语义键，宿主按 locale 解析）。静默路径不写冷却
+ *  时间戳（下个检查周期自然重试）。仅自动调度路径触发（托盘手动检查不邀约）。 */
+async function maybeInviteAbsence(values) {
+  try {
+    if (!context) return
+    const lastInviteAt = Number((await context.storage.get('state', 'lastAbsenceInviteAt')) || 0)
+    const streak = (await studyStats(['streak'])).streak || {}
+    const verdict = shouldInviteReturn({ lastAttemptAt: streak.lastAttemptAt, now: new Date(), lastInviteAt })
+    if (!verdict.invite) return
+    const quiet = buildQuietHoursChecker(values)
+    if (quiet && quiet()) {
+      context.log('absence invite suppressed (quiet hours)')
+      return
+    }
+    const dailyCap = resolveDailyCap(values)
+    if (dailyCap > 0 && daemon && (await daemon.todayNotifyCount()) >= dailyCap) {
+      context.log(`absence invite suppressed (daily cap ${dailyCap})`)
+      return
+    }
+    await context.notify.show({
+      title: '$t{study-coach.notify.absentTitle}',
+      body: '$t{study-coach.notify.absentBody}',
+      params: { days: verdict.absentDays },
+      click: { type: 'route', path: '/pack/study-coach/today' },
+    })
+    await context.storage.set('state', 'lastAbsenceInviteAt', Date.now())
+    if (daemon) await daemon.bumpTodayNotifyCount()
+    context.log(`absence invite sent: ${verdict.absentDays}d since last attempt`)
+  } catch (err) {
+    context.log(`absence invite failed: ${(err && err.message) || err}`)
+  }
+}
+
 /** 学习节奏统一读数（rhythm-config 资产方法，唯一实现）：
  *  daily_goal 权威=本插件配置；冲刺窗口自持判定（lib/sprint）；清偿保险丝经
  *  quiz-maker/stats（dueBreakdown+debtStats 两节）合成。练习/题源雷达经资产门消费 */
@@ -145,7 +195,8 @@ async function getRhythmConfig() {
   try { values = (await context.getConfig()) || {} } catch { /* 配置读取失败按声明缺省 */ }
   const dailyGoal = Math.max(1, Number(values.daily_goal) || 10)
   const sprint = computeSprintWindow(values, new Date())
-  // 清偿保险丝：到期(dueWithHistory) > 近7天日均作答×2 → 先清偿再补题/采集；
+  // 清偿保险丝：到期(催办口径 ≤14 天) > 近7天日均作答×2 → 先清偿再补题/采集；
+  // 雾区（>14 天，relearnDue）不进保险丝——重学=开新轨迹非欠账，不该被容量阈值催债；
   // 日均 <1 视作 1（至少能答 1 题）防零容量死锁；统计失败不阻塞节奏返回（fuse 缺省）
   let backlogFuse
   try {
@@ -161,9 +212,12 @@ async function getRhythmConfig() {
 
 /** 今日最小有效集页数据（nav.entry pageToday；统计唯一承载页——STATS_PAGE_ROUTE 落此）。
  *  决策内核 lib/today-plan 纯函数出结构化集，本方法只做取数与文案组装；
- *  stats 资产缺失（练习未启用）出引导，不冒充数据。 */
+ *  stats 资产缺失（练习未启用）出引导，不冒充数据。
+ *  B2 债→雾：到期超 14 天老化窗（D2）的部分出催办、入「重学清单」（雾区）——诚实折叠展示
+ *  「不是欠账，是等着重新记住」；一键重学=对雾区文档即时出题开练（quiz-maker practiceInstant
+ *  行级 capability 动作），作答走正常 recordAttempt 开一条新轨迹，旧作答行零覆写零删除。 */
 async function pageToday() {
-  const stats = await studyStats(['summary', 'dueQueue', 'dueBreakdown', 'streak'])
+  const stats = await studyStats(['summary', 'dueQueue', 'dueBreakdown', 'relearnQueue', 'conceptMemory', 'mistakeAttribution', 'streak'])
   const summary = stats.summary || null
   if (!summary || Number(summary.total) === 0) {
     return {
@@ -183,9 +237,16 @@ async function pageToday() {
   const rhythm = (await getRhythmConfig()) || {}
   const dueQueue = Array.isArray(stats.dueQueue) ? stats.dueQueue : []
   const answered = Number((stats.streak || {}).answeredToday) || 0
+  // 错因归因（B5 归因改写策略）：stats mistakeAttribution 节 → 文档维度主导错因映射，
+  // 经 today-plan ATTRIBUTION_STRATEGY 表驱动改写排序（断层置顶/生疏提序/粗心忽略）
+  const attributionByDoc = new Map(
+    (Array.isArray(stats.mistakeAttribution) ? stats.mistakeAttribution : [])
+      .map((r) => [String(r.documentId), r.dominant])
+  )
   const plan = planToday({
     due: dueQueue.map((q) => ({
       id: q.id, title: q.title, nextReviewAt: q.dueFrom, accuracy: q.accuracy,
+      attribution: attributionByDoc.get(String(q.id)) || null,
     })),
     dailyGoal: rhythm.dailyGoal,
     answeredToday: answered,
@@ -194,12 +255,24 @@ async function pageToday() {
 
   const dueWithHistory = Number((stats.dueBreakdown || {}).dueWithHistory) || 0
   const neverPracticed = Number((stats.dueBreakdown || {}).neverPracticed) || 0
+  const relearnDue = Number((stats.dueBreakdown || {}).relearnDue) || 0
+  const relearnQueue = Array.isArray(stats.relearnQueue) ? stats.relearnQueue : []
   const headItems = [
     { label: '今日到期', value: `${dueWithHistory} 篇` },
     { label: '今日已答', value: `${answered} 题` },
     { label: '本组用时', value: `约 ${plan.usedMinutes} 分钟` },
   ]
   if (neverPracticed > 0) headItems.push({ label: '从未开始', value: `${neverPracticed} 篇` })
+  // 薄弱概念 Top3（B3 概念级记忆聚合）：头部行，有则显示、无则不渲染——稀疏如实
+  const weakConcepts = (Array.isArray(stats.conceptMemory) ? stats.conceptMemory : [])
+    .filter((c) => c.weak)
+    .slice(0, 3)
+  if (weakConcepts.length > 0) {
+    headItems.push({
+      label: '薄弱概念',
+      value: weakConcepts.map((c) => `${c.title} ${Number(c.accuracy)}%`).join(' · '),
+    })
+  }
 
   // 动作出口（从可看变可做）：页级 capability 动作（PLUGIN-AUTHORING §7.z v2.3，首消费
   // 学习报告「去练」同款）——quiz-maker 未安装/停用时 Deck 门控出引导弹窗（不伪造成功），
@@ -209,18 +282,57 @@ async function pageToday() {
 
   const cards = [{ type: 'stats', items: headItems }]
 
+  /** 雾区（重学清单，B2 债→雾）：折叠诚实展示 + 一键重学（行级 capability 动作）。
+   *  重学=开新轨迹而非清欠账：对雾区文档即时出题开练（这轮练习不接入旧调度），答完走
+   *  正常 recordAttempt 记账并按新作答推进 SM-2——旧作答行零覆写零删除（复利来自轨迹）。 */
+  const appendRelearnCards = () => {
+    if (relearnDue <= 0) return
+    cards.push({
+      type: 'markdown',
+      title: `雾区 ${relearnDue} 篇`,
+      content: '雾区——不是欠账，是等着重新记住。\n\n这些内容到期已超过 14 天，按长期记忆的规律淡出了催办：不必愧疚，也不用一口气还清。想回来时挑一篇点「重学」，教练现场出几道题带你重见它；答完自动开一条新的复习轨迹，此前的作答记录原样保留。没有余力就先不管它，雾不会变成债。',
+    })
+    if (relearnQueue.length > 0) {
+      cards.push({
+        type: 'table',
+        title: '雾区文档（最久未清偿在前）',
+        columns: [
+          { key: 'title', label: '文档' },
+          { key: 'fogDays', label: '雾龄', width: 90 },
+          { key: 'accuracyText', label: '正确率', width: 90 },
+        ],
+        rows: relearnQueue.map((q) => ({
+          id: q.id,
+          title: q.title,
+          fogDays: `> ${Number(q.overdueDays) || 0} 天`,
+          accuracyText: q.accuracy === null || q.accuracy === undefined ? '—' : `${Number(q.accuracy)}%`,
+        })),
+        rowKeyField: 'id',
+        // 一键重学=开新轨迹：行级 capability 动作直呼 quiz-maker practiceInstant（行参数=文档
+        // id，标量归一为 { documentId }）——即时出题不作答不入旧调度，答完走正常记账开新轨迹
+        rowAction: { label: '重学', method: 'practiceInstant', paramKey: 'id', capability: 'quiz-maker' },
+      })
+    }
+  }
+
   if (plan.items.length === 0) {
     cards.push({
       type: 'markdown',
       title: '今日最小有效集',
       content: '预算内没有排入内容——到期已清完或今日目标已完成。休息也是训练的一部分，明天教练会重新编排。',
     })
+    appendRelearnCards()
     return { title: '今日', cards }
   }
 
+  // 理由码→页面话术（B5 归因改写：gap=断层置顶+回源建议；rusty=生疏提序；careless 不标注）
   const lines = plan.items.map((it, i) => {
-    const reason = it.reason === 'overdue' ? `逾期 ${it.overdueDays} 天` : '今日到期'
-    const weak = it.weak ? ' · 薄弱' : ''
+    let reason
+    if (it.reason === 'gap') reason = '知识断层 · 建议先回源文档看一遍再练'
+    else if (it.reason === 'overdue') reason = `逾期 ${it.overdueDays} 天`
+    else reason = '今日到期'
+    if (it.attribution === 'rusty') reason += ' · 生疏，先捡回来'
+    const weak = it.weak && it.attribution !== 'rusty' ? ' · 薄弱' : ''
     return `${i + 1}. 《${it.title}》— ${reason}${weak}`
   })
   if (plan.carriedCount > 0) {
@@ -234,12 +346,14 @@ async function pageToday() {
   cards.push({
     type: 'markdown',
     title: '去练',
-    content: '点右上「开始练习」一键开练——教练排出的顺序就是建议作答顺序（逾期最久、最薄弱的在前）。',
+    content: '点右上「开始练习」一键开练——教练排出的顺序就是建议作答顺序（知识断层最先回源、生疏提前捡回，逾期最久、最薄弱的也在前）。',
   })
+  appendRelearnCards()
   return { title: '今日', cards, action: practiceAction }
 }
 
-/** 侧边栏徽标（催办口径=有作答史且已到期；stats dueBreakdown 节。0 隐藏，>99 显示 99+） */
+/** 侧边栏徽标（催办口径=有作答史且已到期且逾期 ≤14 天老化窗（D2 债→雾，超窗入雾区不催办）；
+ *  stats dueBreakdown 节。0 隐藏，>99 显示 99+） */
 async function pageDueBadge() {
   try {
     const b = (await studyStats(['dueBreakdown'])).dueBreakdown || {}
@@ -250,7 +364,7 @@ async function pageDueBadge() {
 module.exports = {
   id: 'study-coach',
   name: '学习教练',
-  version: '0.1.0',
+  version: '0.2.0',
   description: '学习教练：今日最小有效集（决策内核）+ 到期阈值触达 + 学习节奏权威（rhythm-config 资产）。复习提醒/晨报管家/复盘/错因分析官四插件的删除式合并承载',
 
   async activate(ctx) {
@@ -268,13 +382,16 @@ module.exports = {
   },
 
   /** 声明式调度到点回调（plugin.json schedules.due-stick）：开关关闭静默跳过；
-   *  免打扰时段/冷却在 daemon.checkNow 内生效（自动路径受 quiet 约束） */
+   *  免打扰时段/冷却/每日上限在 daemon.checkNow 内生效（自动路径受 quiet 约束）；
+   *  到期触达之后顺带缺席回归邀约检查（D3：独立冷却+共享每日上限，自动路径专用） */
   async runScheduledCheck() {
     let values = {}
     try { values = (await context.getConfig()) || {} } catch { /* 配置读取失败按声明缺省 */ }
     if (values.stick_enabled === false) return 'disabled'
     if (!daemon) daemon = await buildDaemon()
-    return daemon.checkNow()
+    const r = await daemon.checkNow()
+    await maybeInviteAbsence(values)
+    return r
   },
 
   /** 配置变更即时重建守护（检查节奏经宿主 schedules.everyConfig 即时生效） */
