@@ -1,0 +1,203 @@
+{
+  "id": "study-coach",
+  "name": "学习教练",
+  "version": "0.1.0",
+  "description": "学习教练：把学习闭环的「状态→决策→触达」收敛为一个控制器——今日最小有效集（预算优先的决策内核）+ 到期阈值触达 + 学习节奏权威（每日目标/考试冲刺/清偿保险丝，经 rhythm-config 资产供练习与题源雷达共用）。2026-10-26 由复习提醒/晨报管家/复盘/错因分析官四插件删除式合并而来（未上线，无兼容包袱）",
+  "usage": "$t{study-coach.usage}",
+  "entry": "index.js",
+  "schedules": [
+    {
+      "id": "due-stick",
+      "every": "30m",
+      "everyConfig": "stick_interval_minutes",
+      "missPolicy": "skip",
+      "method": "runScheduledCheck",
+      "description": "$t{study-coach.schedule.desc}"
+    }
+  ],
+  "permissions": [
+    "db:read",
+    "db:write",
+    "notify"
+  ],
+  "contributions": [
+    {
+      "point": "nav.entry",
+      "slot": "nav.sidebar",
+      "key": "today",
+      "action": "$t{study-coach.nav.today}",
+      "method": "pageToday",
+      "icon": "line-chart",
+      "order": 3,
+      "badge": {
+        "method": "pageDueBadge",
+        "title": "$t{study-coach.nav.badge-title}"
+      }
+    },
+    {
+      "point": "tray.menu",
+      "action": "$t{study-coach.contrib.tray-menu}",
+      "method": "checkNowFromTray"
+    },
+    {
+      "point": "shortcut.bind",
+      "key": "Ctrl+Alt+R",
+      "fallbacks": [
+        "Ctrl+Alt+Shift+R"
+      ],
+      "action": "$t{study-coach.contrib.tray-menu}",
+      "method": "checkNowFromTray"
+    }
+  ],
+  "configSchema": [
+    {
+      "key": "daily_goal",
+      "label": "$t{study-coach.config.daily_goal}",
+      "type": "number",
+      "default": 10,
+      "description": "$t{study-coach.config.daily_goal.desc}"
+    },
+    {
+      "key": "stick_enabled",
+      "label": "$t{study-coach.config.stick_enabled}",
+      "type": "boolean",
+      "default": true,
+      "description": "$t{study-coach.config.stick_enabled.desc}"
+    },
+    {
+      "key": "stick_interval_minutes",
+      "label": "$t{study-coach.config.stick_interval_minutes}",
+      "type": "number",
+      "default": 30,
+      "description": "$t{study-coach.config.stick_interval_minutes.desc}"
+    },
+    {
+      "key": "stick_cooldown_hours",
+      "label": "$t{study-coach.config.stick_cooldown_hours}",
+      "type": "number",
+      "default": 4,
+      "description": "$t{study-coach.config.stick_cooldown_hours.desc}"
+    },
+    {
+      "key": "quiet_hours",
+      "label": "$t{study-coach.config.quiet_hours}",
+      "type": "string",
+      "default": "22:00-08:00",
+      "description": "$t{study-coach.config.quiet_hours.desc}"
+    },
+    {
+      "key": "exam_date",
+      "label": "$t{study-coach.config.exam_date}",
+      "type": "string",
+      "default": "",
+      "description": "$t{study-coach.config.exam_date.desc}"
+    },
+    {
+      "key": "sprint_days",
+      "label": "$t{study-coach.config.sprint_days}",
+      "type": "number",
+      "default": 14,
+      "description": "$t{study-coach.config.sprint_days.desc}"
+    }
+  ],
+  "i18n": {
+    "zh-CN": {
+      "study-coach.display-name": "学习教练",
+      "study-coach.nav.today": "今日",
+      "study-coach.nav.badge-title": "待复习积压",
+      "study-coach.contrib.tray-menu": "检查学习提醒",
+      "study-coach.schedule.desc": "到期阈值触达检查（间隔随 stick_interval_minutes 配置；免打扰时段与冷却在检查内生效，前台使用中经忙时让路延迟）",
+      "study-coach.config.daily_goal": "每日目标（题）",
+      "study-coach.config.daily_goal.desc": "每天作答多少道题算达成目标（学习节奏权威配置）；练习/题源雷达经本插件 rhythm-config 资产同用这份节奏感",
+      "study-coach.config.stick_enabled": "到期提醒",
+      "study-coach.config.stick_enabled.desc": "定时检查到期复习，到阈值时发系统通知（冷却期内不重复打扰）",
+      "study-coach.config.stick_interval_minutes": "检查间隔（分钟）",
+      "study-coach.config.stick_interval_minutes.desc": "多久检查一次到期复习",
+      "study-coach.config.stick_cooldown_hours": "提醒冷却（小时）",
+      "study-coach.config.stick_cooldown_hours.desc": "两次提醒之间的最小间隔，防止重复打扰",
+      "study-coach.config.quiet_hours": "免打扰时段",
+      "study-coach.config.quiet_hours.desc": "该时段内自动提醒保持静默（跨天示例 22:00-08:00）；留空表示全天提醒。托盘/快捷键手动检查不受限",
+      "study-coach.config.exam_date": "考试日期",
+      "study-coach.config.exam_date.desc": "备考冲刺（YYYY-MM-DD）：进入冲刺窗口后提醒升级为「距考试 N 天」，一键开练变为考前清库（全部在库题，到期优先）。考过或留空则自动退出冲刺",
+      "study-coach.config.sprint_days": "冲刺窗口（天）",
+      "study-coach.config.sprint_days.desc": "考试日期前多少天进入冲刺模式",
+      "study-coach.notify.title": "学习教练 · 到期提醒",
+      "study-coach.notify.body": "今天有 {due} 篇文档到期{weak}{progress}{pending}，建议先完成今日最小有效集。",
+      "study-coach.notify.sprintTitle": "学习教练 · 考试冲刺（距 {days} 天）",
+      "study-coach.notify.sprintBody": "距考试 {days} 天：{due} 篇文档到期{progress}{weak}{pending}。到「练习」点「开始做题」考前清库（全部在库题，到期优先）。",
+      "study-coach.notify.weakNote": "，最薄弱：「{doc}」",
+      "study-coach.notify.progressNote": "，今日已答 {n} 题",
+      "study-coach.notify.pendingNote": "（另有 {n} 篇从未开始）",
+      "study-coach.usage": "**能干什么**：替你决定「现在该学什么」，并在正确的时刻戳你一下。\n\n**怎么用**：\n1. 侧边栏「今日」页——教练给出今日最小有效集（预算优先，不追求清零）：每项带入选理由（逾期最久/最薄弱优先），一键去练；\n2. 到期提醒：按检查间隔扫描，到阈值发系统通知（点击直达「今日」页；免打扰时段静默，冷却期内不重复）；\n3. 托盘右键「检查学习提醒」或快捷键（默认 Ctrl+Alt+R）——立即检查一次（不受免打扰限制）；\n4. 节奏配置（每日目标/考试冲刺）在本插件设置里，练习与题源雷达经资产门共用。\n\n**说明**：学习决策是确定性规则（禁 LLM 定策略）；晨报已随教练化退役——「今日」页就是每天唯一要看的地方。"
+    },
+    "en-US": {
+      "study-coach.display-name": "Study Coach",
+      "study-coach.nav.today": "Today",
+      "study-coach.nav.badge-title": "Review backlog",
+      "study-coach.contrib.tray-menu": "Check study reminder",
+      "study-coach.schedule.desc": "Due-threshold reachability check (interval follows stick_interval_minutes; quiet hours and cooldown apply inside the check; yields when the app is busy)",
+      "study-coach.config.daily_goal": "Daily goal (questions)",
+      "study-coach.config.daily_goal.desc": "How many answers per day count as hitting the goal (authoritative study-rhythm setting); Practice and Question Radar share this rhythm via the rhythm-config asset",
+      "study-coach.config.stick_enabled": "Due reminder",
+      "study-coach.config.stick_enabled.desc": "Check due reviews on a schedule and fire a system notification past the threshold (cooldown prevents repeat nagging)",
+      "study-coach.config.stick_interval_minutes": "Check interval (minutes)",
+      "study-coach.config.stick_interval_minutes.desc": "How often to check due reviews",
+      "study-coach.config.stick_cooldown_hours": "Reminder cooldown (hours)",
+      "study-coach.config.stick_cooldown_hours.desc": "Minimum gap between reminders to avoid repeat nagging",
+      "study-coach.config.quiet_hours": "Quiet hours",
+      "study-coach.config.quiet_hours.desc": "Automatic reminders stay silent during this window (overnight example 22:00-08:00); empty = all-day reminders. Manual checks via tray/hotkey are not restricted",
+      "study-coach.config.exam_date": "Exam date",
+      "study-coach.config.exam_date.desc": "Exam sprint (YYYY-MM-DD): inside the sprint window reminders escalate to \"N days to exam\" and one-click practice becomes a pre-exam full drill (all in-bank questions, due first). Passing the date or clearing it exits the sprint automatically",
+      "study-coach.config.sprint_days": "Sprint window (days)",
+      "study-coach.config.sprint_days.desc": "Days before the exam date to enter sprint mode",
+      "study-coach.notify.title": "Study Coach · Due reminder",
+      "study-coach.notify.body": "{due} documents are due today{progress}{weak}{pending} — start with today's minimal effective set.",
+      "study-coach.notify.sprintTitle": "Study Coach · Exam sprint ({days} days left)",
+      "study-coach.notify.sprintBody": "{days} days to the exam: {due} documents due{progress}{weak}{pending}. Open \"Practice\" and hit \"Start practice\" to clear the due queue (all in-bank questions, due first).",
+      "study-coach.notify.weakNote": ", weakest: \"{doc}\"",
+      "study-coach.notify.progressNote": ", {n} answered today",
+      "study-coach.notify.pendingNote": " ({n} never started)",
+      "study-coach.usage": "**What it does**: decides \"what should I learn now\" for you, and pokes you at the right moment.\n\n**How to use**:\n1. Sidebar \"Today\" page — the coach hands you a minimal effective set for today (budget first, not zeroing the backlog): every item carries its reason (overdue longest / weakest first), one click to practice;\n2. Due reminder: scans on a schedule and notifies past the threshold (click opens the \"Today\" page; silent in quiet hours; cooldown prevents repeats);\n3. Tray \"Check study reminder\" or hotkey (default Ctrl+Alt+R) — check once right now (quiet hours exempted);\n4. Rhythm settings (daily goal / exam sprint) live in this plugin's settings; Practice and Question Radar share them via the asset gate.\n\n**Notes**: study decisions are deterministic rules (no LLM in the policy); the morning report is retired with the coach — the \"Today\" page is the only thing you need to read each day."
+    }
+  },
+  "category": "复习记忆",
+  "tags": [
+    "教练",
+    "规划",
+    "复习"
+  ],
+  "consumes": [
+    {
+      "asset": "quiz-maker/stats",
+      "optional": true
+    }
+  ],
+  "provides": {
+    "data": [
+      {
+        "id": "rhythm-config",
+        "title": "学习节奏配置",
+        "description": "学习节奏统一读数（每日目标权威配置方）：每日目标+考试冲刺窗口+清偿保险丝。练习/题源雷达经资产门共用本节奏感",
+        "schema": "对象: dailyGoal(数字), sprint{active,daysLeft,examDate}, goalSource, backlogFuse{tripped,dueCount,dailyAvg,threshold}|undefined(统计资产缺失时)",
+        "method": "getRhythmConfig",
+        "queryParams": [],
+        "version": 1,
+        "sample": {
+          "dailyGoal": 10,
+          "sprint": {
+            "active": true,
+            "daysLeft": 3,
+            "examDate": "2026-10-17"
+          },
+          "goalSource": "study-coach",
+          "backlogFuse": {
+            "tripped": false,
+            "dueCount": 12,
+            "dailyAvg": 8.5,
+            "threshold": 17
+          }
+        }
+      }
+    ]
+  }
+}
