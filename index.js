@@ -7,8 +7,8 @@
 //   ② 到期阈值触达（lib/stick 守护 + 宿主声明式调度；通知文案 $t{} 语义键，
 //      params 宿主解析——代码零 CJK 字符串）；
 //   ③ 学习节奏权威（rhythm-config 资产：每日目标/考试冲刺/清偿保险丝，
-//      quiz-maker 与 question-radar 为消费方）。
-// 不管什么：题目调度与判分本身（quiz-maker 域）；材料采集（question-radar）。
+//      quiz-maker 为消费方）。
+// 不管什么：题目调度与判分本身（quiz-maker 域）。
 // 出身：复习提醒/晨报管家/复盘/错因分析官四插件删除式合并——晨报（模板报告）
 //       与错因独立插件按「未上线，无必要即删除」裁决退役；归因读数已内化
 //       quiz-maker 口径库（caliber），本插件零残留。
@@ -112,7 +112,7 @@ async function buildDaemon() {
           title: '$t{study-coach.notify.sprintTitle}',
           body: '$t{study-coach.notify.sprintBody}',
           params: { days: sprint.daysLeft, due: dueCount, weak: weakNote, doc: weak || '', progress: progressNote, n: answered, pending: pendingNote },
-          click: { type: 'route', path: '/pack/study-coach/today' },
+          click: { type: 'route', path: '/learn/today' },
         })
         context.log(`sprint stick fired: ${sprint.daysLeft}d to exam, ${dueCount} due`)
         return
@@ -121,7 +121,7 @@ async function buildDaemon() {
         title: '$t{study-coach.notify.title}',
         body: '$t{study-coach.notify.body}',
         params: { due: dueCount, weak: weakNote, doc: weak || '', progress: progressNote, n: answered, pending: pendingNote },
-        click: { type: 'route', path: '/pack/study-coach/today' },
+        click: { type: 'route', path: '/learn/today' },
       })
       context.log(`stick fired: ${dueCount} due`)
     },
@@ -177,7 +177,7 @@ async function maybeInviteAbsence(values) {
       title: '$t{study-coach.notify.absentTitle}',
       body: '$t{study-coach.notify.absentBody}',
       params: { days: verdict.absentDays },
-      click: { type: 'route', path: '/pack/study-coach/today' },
+      click: { type: 'route', path: '/learn/today' },
     })
     await context.storage.set('state', 'lastAbsenceInviteAt', Date.now())
     if (daemon) await daemon.bumpTodayNotifyCount()
@@ -196,7 +196,7 @@ async function getRhythmConfig() {
   const dailyGoal = Math.max(1, Number(values.daily_goal) || 10)
   const sprint = computeSprintWindow(values, new Date())
   // 清偿保险丝：到期(催办口径 ≤14 天) > 近7天日均作答×2 → 先清偿再补题/采集；
-  // 雾区（>14 天，relearnDue）不进保险丝——重学=开新轨迹非欠账，不该被容量阈值催债；
+  // 重温区（>14 天，relearnDue）不进保险丝——重学=开新轨迹非欠账，不该被容量阈值催债；
   // 日均 <1 视作 1（至少能答 1 题）防零容量死锁；统计失败不阻塞节奏返回（fuse 缺省）
   let backlogFuse
   try {
@@ -213,23 +213,23 @@ async function getRhythmConfig() {
 /** 今日最小有效集页数据（nav.entry pageToday；统计唯一承载页——STATS_PAGE_ROUTE 落此）。
  *  决策内核 lib/today-plan 纯函数出结构化集，本方法只做取数与文案组装；
  *  stats 资产缺失（练习未启用）出引导，不冒充数据。
- *  B2 债→雾：到期超 14 天老化窗（D2）的部分出催办、入「重学清单」（雾区）——诚实折叠展示
- *  「不是欠账，是等着重新记住」；一键重学=对雾区文档即时出题开练（quiz-maker practiceInstant
+ *  B2 债→雾：到期超 14 天老化窗（D2）的部分出催办、入「重学清单」（重温区）——诚实折叠展示
+ *  「不是欠账，是等着重新记住」；一键重学=对重温区文档即时出题开练（quiz-maker practiceInstant
  *  行级 capability 动作），作答走正常 recordAttempt 开一条新轨迹，旧作答行零覆写零删除。 */
 async function pageToday() {
   const stats = await studyStats(['summary', 'dueQueue', 'dueBreakdown', 'relearnQueue', 'conceptMemory', 'mistakeAttribution', 'streak'])
   const summary = stats.summary || null
   if (!summary || Number(summary.total) === 0) {
     return {
-      title: '今日',
+      title: '$t{study-coach.page.today}',
       // 页级 capability 动作（PLUGIN-AUTHORING §7.z v2.3）：跨包门控入口——quiz-maker
       // 未安装/停用时点击出引导弹窗（不触达插件、不伪造成功），就绪则直呼其
       // startBankPractice（到期集组装与缺包显式引导都归题目域权威单源），
       // 返回 ui.start_practice 经 Deck applyActionResult 交意图分发器（路由补位+覆盖守卫）
-      action: { label: '开始练习', method: 'startBankPractice', capability: 'quiz-maker' },
+      action: { label: '$t{study-coach.page.startPractice}', method: 'startBankPractice', capability: 'quiz-maker' },
       cards: [
-        { type: 'stats', items: [{ label: '知识文档', value: '0 篇' }] },
-        { type: 'markdown', title: '开始积累学习数据', content: '题库为空，教练还没有可安排的内容。\n\n- 手机投递一条碎片到收件箱，agent 会加工成学习文档\n- 或在体系树里挑一篇文档开始练习\n\n开始学习后，这里每天给出一个最小有效集：做多少、先做哪些、为什么。' },
+        { type: 'stats', items: [{ label: '$t{study-coach.page.statsDocs}', value: '$t{study-coach.page.valueZeroDocs}' }] },
+        { type: 'markdown', title: '$t{study-coach.page.emptyTitle}', content: '$t{study-coach.page.emptyContent}' },
       ],
     }
   }
@@ -258,59 +258,62 @@ async function pageToday() {
   const relearnDue = Number((stats.dueBreakdown || {}).relearnDue) || 0
   const relearnQueue = Array.isArray(stats.relearnQueue) ? stats.relearnQueue : []
   const headItems = [
-    { label: '今日到期', value: `${dueWithHistory} 篇` },
-    { label: '今日已答', value: `${answered} 题` },
-    { label: '本组用时', value: `约 ${plan.usedMinutes} 分钟` },
+    { label: '$t{study-coach.page.lblDueToday}', value: '$t{study-coach.page.unitDocs}', params: { n: dueWithHistory } },
+    { label: '$t{study-coach.page.lblAnswered}', value: '$t{study-coach.page.unitQuestions}', params: { n: answered } },
+    { label: '$t{study-coach.page.lblUsed}', value: '$t{study-coach.page.unitMinutes}', params: { n: plan.usedMinutes } },
   ]
-  if (neverPracticed > 0) headItems.push({ label: '从未开始', value: `${neverPracticed} 篇` })
+  if (neverPracticed > 0) headItems.push({ label: '$t{study-coach.page.lblNever}', value: '$t{study-coach.page.unitDocs}', params: { n: neverPracticed } })
   // 薄弱概念 Top3（B3 概念级记忆聚合）：头部行，有则显示、无则不渲染——稀疏如实
   const weakConcepts = (Array.isArray(stats.conceptMemory) ? stats.conceptMemory : [])
     .filter((c) => c.weak)
     .slice(0, 3)
   if (weakConcepts.length > 0) {
     headItems.push({
-      label: '薄弱概念',
+      label: '$t{study-coach.page.lblWeakConcepts}',
       value: weakConcepts.map((c) => `${c.title} ${Number(c.accuracy)}%`).join(' · '),
     })
   }
 
-  // 动作出口（从可看变可做）：页级 capability 动作（PLUGIN-AUTHORING §7.z v2.3，首消费
-  // 学习报告「去练」同款）——quiz-maker 未安装/停用时 Deck 门控出引导弹窗（不伪造成功），
-  // 就绪则直呼 startBankPractice：到期集组装/缺包显式引导/冲刺升级都归题目域权威单源，
-  // 返回 ui.start_practice 经 applyActionResult 交意图分发器（路由补位 + 覆盖守卫）
-  const practiceAction = { label: '开始练习', method: 'startBankPractice', capability: 'quiz-maker' }
+  // 页级「开始练习」动作已退役（2026-11-20 用户拍板，impeccable 整页重设计批）：开练动线
+  // 收敛到行内动作（开始走/白泽出题——goPractice 卡与重学行的 capability 动作仍在），
+  // 页头不再放页级 action（右上按钮区清净）
 
   const cards = [{ type: 'stats', items: headItems }]
 
-  /** 雾区（重学清单，B2 债→雾）：折叠诚实展示 + 一键重学（行级 capability 动作）。
-   *  重学=开新轨迹而非清欠账：对雾区文档即时出题开练（这轮练习不接入旧调度），答完走
-   *  正常 recordAttempt 记账并按新作答推进 SM-2——旧作答行零覆写零删除（复利来自轨迹）。 */
+  /** 重温区（重学清单，B2 债→雾）：折叠诚实展示 + 一键重学（行级 capability 动作）。
+   *  重学=开新轨迹而非清欠账：对重温文档即时出题开练（这轮练习不接入旧调度），答完走
+   *  正常 recordAttempt 记账并按新作答推进间隔重复调度——旧作答行零覆写零删除（复利来自轨迹）。
+   *  命名纪律（2026-11-03 走查反馈⑧）：本卡与「遗忘之雾」插件无关，弃用旧称"雾区"避免撞名
+   *  误归因（用户停用雾插件后此卡仍在，实为 quiz-maker 调度数据），并在卡内标注数据来源。 */
   const appendRelearnCards = () => {
     if (relearnDue <= 0) return
     cards.push({
       type: 'markdown',
-      title: `雾区 ${relearnDue} 篇`,
-      content: '雾区——不是欠账，是等着重新记住。\n\n这些内容到期已超过 14 天，按长期记忆的规律淡出了催办：不必愧疚，也不用一口气还清。想回来时挑一篇点「重学」，教练现场出几道题带你重见它；答完自动开一条新的复习轨迹，此前的作答记录原样保留。没有余力就先不管它，雾不会变成债。',
+      title: '$t{study-coach.page.relearnTitle}', params: { n: relearnDue },
+      content: '$t{study-coach.page.relearnContent}',
     })
     if (relearnQueue.length > 0) {
       cards.push({
         type: 'table',
-        title: '雾区文档（最久未清偿在前）',
+        title: '$t{study-coach.page.relearnTableTitle}',
         columns: [
-          { key: 'title', label: '文档' },
-          { key: 'fogDays', label: '雾龄', width: 90 },
-          { key: 'accuracyText', label: '正确率', width: 90 },
+          { key: 'title', label: '$t{study-coach.page.colDoc}' },
+          { key: 'fogDays', label: '$t{study-coach.page.colFogDays}', width: 90 },
+          { key: 'accuracyText', label: '$t{study-coach.page.colAccuracy}', width: 90 },
         ],
         rows: relearnQueue.map((q) => ({
           id: q.id,
           title: q.title,
-          fogDays: `> ${Number(q.overdueDays) || 0} 天`,
+          // 行值=纯数字（单位由列头「搁置天数」承担）：table rows 是用户数据通道，永不进词典
+          // 翻译——此处原写 '$t{...}'.replace('{n}', ...) 是死代码（键里没有 {n}），单元格
+          // 原样渲染 $t 裸串（2026-11-25 走查 20 处实证，2026-11-27 台账清偿）
+          fogDays: String(Number(q.overdueDays) || 0),
           accuracyText: q.accuracy === null || q.accuracy === undefined ? '—' : `${Number(q.accuracy)}%`,
         })),
         rowKeyField: 'id',
         // 一键重学=开新轨迹：行级 capability 动作直呼 quiz-maker practiceInstant（行参数=文档
         // id，标量归一为 { documentId }）——即时出题不作答不入旧调度，答完走正常记账开新轨迹
-        rowAction: { label: '重学', method: 'practiceInstant', paramKey: 'id', capability: 'quiz-maker' },
+        rowAction: { label: '$t{study-coach.page.relearnAction}', method: 'practiceInstant', paramKey: 'id', capability: 'quiz-maker' },
       })
     }
   }
@@ -318,54 +321,52 @@ async function pageToday() {
   if (plan.items.length === 0) {
     cards.push({
       type: 'markdown',
-      title: '今日最小有效集',
-      content: '预算内没有排入内容——到期已清完或今日目标已完成。休息也是训练的一部分，明天教练会重新编排。',
+      title: '$t{study-coach.page.planTitle}',
+      content: '$t{study-coach.page.planEmptyContent}',
     })
     appendRelearnCards()
-    return { title: '今日', cards }
+    return { title: '$t{study-coach.page.today}', cards }
   }
 
   // 理由码→页面话术（B5 归因改写：gap=断层置顶+回源建议；rusty=生疏提序；careless 不标注）
   const lines = plan.items.map((it, i) => {
     let reason
-    if (it.reason === 'gap') reason = '知识断层 · 建议先回源文档看一遍再练'
-    else if (it.reason === 'overdue') reason = `逾期 ${it.overdueDays} 天`
-    else reason = '今日到期'
-    if (it.attribution === 'rusty') reason += ' · 生疏，先捡回来'
-    const weak = it.weak && it.attribution !== 'rusty' ? ' · 薄弱' : ''
+    if (it.reason === 'gap') reason = '$t{study-coach.page.reasonGap}'
+    else if (it.reason === 'overdue') reason = '$t{study-coach.page.reasonOverdue}'.replace('{n}', String(it.overdueDays)) // 同上：plan 行文本就地插值
+    else reason = '$t{study-coach.page.reasonDue}'
+    if (it.attribution === 'rusty') reason += '$t{study-coach.page.suffixRusty}'
+    const weak = it.weak && it.attribution !== 'rusty' ? '$t{study-coach.page.suffixWeak}' : ''
     return `${i + 1}. 《${it.title}》— ${reason}${weak}`
   })
   if (plan.carriedCount > 0) {
-    lines.push(`……另有 ${plan.carriedCount} 篇到期已排入后续（预算优先，不追求一天清零）。`)
+    lines.push('$t{study-coach.page.carriedNote}'.replace('{n}', String(plan.carriedCount))) // plan 行文本就地插值
   }
   cards.push({
     type: 'markdown',
-    title: '今日最小有效集',
-    content: `按你每天 ${rhythm.dailyGoal} 题的目标编排，做完这 ${plan.plannedCount} 项即可收工：\n\n${lines.join('\n')}`,
+    title: '$t{study-coach.page.planTitle}',
+    content: '$t{study-coach.page.planContent}', params: { goal: rhythm.dailyGoal, count: plan.plannedCount, lines: lines.join(String.fromCharCode(10)) },
   })
   cards.push({
     type: 'markdown',
-    title: '去练',
-    content: '点右上「开始练习」一键开练——教练排出的顺序就是建议作答顺序（知识断层最先回源、生疏提前捡回，逾期最久、最薄弱的也在前）。',
+    title: '$t{study-coach.page.goPracticeTitle}',
+    content: '$t{study-coach.page.goPracticeContent}',
   })
   appendRelearnCards()
-  return { title: '今日', cards, action: practiceAction }
+  return { title: '$t{study-coach.page.today}', cards }
 }
 
-/** 侧边栏徽标（催办口径=有作答史且已到期且逾期 ≤14 天老化窗（D2 债→雾，超窗入雾区不催办）；
+/** 侧边栏徽标（催办口径=有作答史且已到期且逾期 ≤14 天老化窗（D2 债→雾，超窗入重温区不催办）；
  *  stats dueBreakdown 节。0 隐藏，>99 显示 99+） */
 async function pageDueBadge() {
   try {
     const b = (await studyStats(['dueBreakdown'])).dueBreakdown || {}
-    return { count: Math.max(0, Number(b.dueWithHistory) || 0), title: '待复习积压' }
+    return { count: Math.max(0, Number(b.dueWithHistory) || 0), title: '$t{study-coach.nav.badge-title}' }
   } catch { return { count: 0 } }
 }
 
 module.exports = {
   id: 'study-coach',
-  name: '学习教练',
   version: '0.2.0',
-  description: '学习教练：今日最小有效集（决策内核）+ 到期阈值触达 + 学习节奏权威（rhythm-config 资产）。复习提醒/晨报管家/复盘/错因分析官四插件的删除式合并承载',
 
   async activate(ctx) {
     context = ctx
@@ -417,7 +418,7 @@ module.exports = {
       }
       return {
         ok: true,
-        click: { type: 'route', path: '/pack/study-coach/today' },
+        click: { type: 'route', path: '/learn/today' },
       }
     } catch (err) {
       return { ok: false, error: String((err && err.message) || err) }

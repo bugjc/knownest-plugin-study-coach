@@ -1,7 +1,7 @@
 {
   "id": "study-coach",
   "name": "学习教练",
-  "version": "0.2.0",
+  "version": "0.2.4",
   "description": "学习教练：把学习闭环的「状态→决策→触达」收敛为一个控制器——今日最小有效集（预算优先的决策内核）+ 到期阈值触达 + 学习节奏权威（每日目标/考试冲刺/清偿保险丝，经 rhythm-config 资产供练习与题源雷达共用）。2026-10-26 由复习提醒/晨报管家/复盘/错因分析官四插件删除式合并而来（未上线，无兼容包袱）",
   "usage": "$t{study-coach.usage}",
   "entry": "index.js",
@@ -25,6 +25,7 @@
       "point": "nav.entry",
       "slot": "nav.sidebar",
       "key": "today",
+      "route": "/learn/today",
       "action": "$t{study-coach.nav.today}",
       "method": "pageToday",
       "icon": "line-chart",
@@ -110,7 +111,7 @@
   "i18n": {
     "zh-CN": {
       "study-coach.display-name": "学习教练",
-      "study-coach.nav.today": "今日",
+      "study-coach.nav.today": "学习",
       "study-coach.nav.badge-title": "待复习积压",
       "study-coach.contrib.tray-menu": "检查学习提醒",
       "study-coach.schedule.desc": "到期阈值触达检查（间隔随 stick_interval_minutes 配置；免打扰时段与冷却在检查内生效，前台使用中经忙时让路延迟）",
@@ -139,11 +140,46 @@
       "study-coach.notify.pendingNote": "（另有 {n} 篇从未开始）",
       "study-coach.notify.absentTitle": "学习教练 · 好久不见",
       "study-coach.notify.absentBody": "{days} 天没来练习了。知识还在原地等你，回来见一面就好——今天从一篇开始，做多少由你定。",
-      "study-coach.usage": "**能干什么**：替你决定「现在该学什么」，并在正确的时刻戳你一下。\n\n**怎么用**：\n1. 侧边栏「今日」页——教练给出今日最小有效集（预算优先，不追求清零）：每项带入选理由（逾期最久/最薄弱优先），一键去练；\n2. 到期提醒：按检查间隔扫描，到阈值发系统通知（点击直达「今日」页；免打扰时段静默，冷却期内不重复）；\n3. 托盘右键「检查学习提醒」或快捷键（默认 Ctrl+Alt+R）——立即检查一次（不受免打扰限制）；\n4. 节奏配置（每日目标/考试冲刺）在本插件设置里，练习与题源雷达经资产门共用。\n\n**说明**：学习决策是确定性规则（禁 LLM 定策略）；晨报已随教练化退役——「今日」页就是每天唯一要看的地方。"
+      "study-coach.usage": "**能干什么**：替你决定「现在该学什么」，并在正确的时刻戳你一下。\n\n**怎么用**：\n1. 侧边栏「今日」页——教练给出今日最小有效集（预算优先，不追求清零）：每项带入选理由（逾期最久/最薄弱优先），一键去练；\n2. 到期提醒：按检查间隔扫描，到阈值发系统通知（点击直达「今日」页；免打扰时段静默，冷却期内不重复）；\n3. 托盘右键「检查学习提醒」或快捷键（默认 Ctrl+Alt+R）——立即检查一次（不受免打扰限制）；\n4. 节奏配置（每日目标/考试冲刺）在本插件设置里，练习与题源雷达经资产门共用。\n\n**说明**：学习决策是确定性规则（禁 LLM 定策略）；晨报已随教练化退役——「今日」页就是每天唯一要看的地方。",
+      "study-coach.page.today": "学习",
+      "study-coach.page.startPractice": "开始练习",
+      "study-coach.page.statsDocs": "知识文档",
+      "study-coach.page.valueZeroDocs": "0 篇",
+      "study-coach.page.emptyTitle": "开始积累学习数据",
+      "study-coach.page.emptyContent": "题库为空，教练还没有可安排的内容。\n\n- 手机投递一条碎片到收件箱，agent 会加工成学习文档\n- 或在体系树里挑一篇文档开始练习\n\n开始学习后，这里每天给出一个最小有效集：做多少、先做哪些、为什么。",
+      "study-coach.page.lblDueToday": "今日到期",
+      "study-coach.page.lblAnswered": "今日已答",
+      "study-coach.page.lblUsed": "本组用时",
+      "study-coach.page.unitDocs": "{n} 篇",
+      "study-coach.page.unitQuestions": "{n} 题",
+      "study-coach.page.unitMinutes": "约 {n} 分钟",
+      "study-coach.page.lblNever": "从未开始",
+      "study-coach.page.lblWeakConcepts": "薄弱概念",
+      "study-coach.page.relearnTitle": "重温区 {n} 篇",
+      "study-coach.page.relearnContent": "重温区——不是欠账，是等着重新记住。（数据来自题库 quiz-maker 的复习调度，与「遗忘之雾」插件无关）\n\n这些内容到期已超过 14 天，按长期记忆的规律淡出了催办：不必愧疚，也不用一口气还清。想回来时挑一篇点「重学」，教练现场出几道题带你重见它；答完自动开一条新的复习轨迹，此前的作答记录原样保留。没有余力就先不管它，搁置不是负担。",
+      "study-coach.page.relearnTableTitle": "重温文档（最久未重温在前）",
+      "study-coach.page.colDoc": "文档",
+      "study-coach.page.colFogDays": "搁置天数",
+      "study-coach.page.colAccuracy": "正确率",
+      "study-coach.page.relearnAction": "重学",
+      "study-coach.page.planTitle": "今日最小有效集",
+      "study-coach.page.planEmptyContent": "预算内没有排入内容——到期已清完或今日目标已完成。休息也是训练的一部分，明天教练会重新编排。",
+      "study-coach.page.reasonGap": "知识断层 · 建议先回源文档看一遍再练",
+      "study-coach.page.reasonOverdue": "逾期 {n} 天",
+      "study-coach.page.reasonDue": "今日到期",
+      "study-coach.page.suffixRusty": " · 生疏，先捡回来",
+      "study-coach.page.suffixWeak": " · 薄弱",
+      "study-coach.page.carriedNote": "……另有 {n} 篇到期已排入后续（预算优先，不追求一天清零）。",
+      "study-coach.page.planContent": "按你每天 {goal} 题的目标编排，做完这 {count} 项即可收工：\n\n{lines}",
+      "study-coach.page.goPracticeTitle": "去练",
+      "study-coach.page.goPracticeContent": "点右上「开始练习」一键开练——教练排出的顺序就是建议作答顺序（知识断层最先回源、生疏提前捡回，逾期最久、最薄弱的也在前）。",
+      "study-coach.signal.reviewDue": "今日有 {n} 篇文档待复习",
+      "study-coach.signal.reviewDue.desc": "按遗忘曲线到期",
+      "study-coach.signal.goReview": "去复习"
     },
     "en-US": {
       "study-coach.display-name": "Study Coach",
-      "study-coach.nav.today": "Today",
+      "study-coach.nav.today": "Learn",
       "study-coach.nav.badge-title": "Review backlog",
       "study-coach.contrib.tray-menu": "Check study reminder",
       "study-coach.schedule.desc": "Due-threshold reachability check (interval follows stick_interval_minutes; quiet hours and cooldown apply inside the check; yields when the app is busy)",
@@ -172,8 +208,46 @@
       "study-coach.notify.pendingNote": " ({n} never started)",
       "study-coach.notify.absentTitle": "Study Coach · Long time no see",
       "study-coach.notify.absentBody": "It has been {days} days since your last practice. The knowledge is still here waiting — one document today is plenty, at your own pace.",
-      "study-coach.usage": "**What it does**: decides \"what should I learn now\" for you, and pokes you at the right moment.\n\n**How to use**:\n1. Sidebar \"Today\" page — the coach hands you a minimal effective set for today (budget first, not zeroing the backlog): every item carries its reason (overdue longest / weakest first), one click to practice;\n2. Due reminder: scans on a schedule and notifies past the threshold (click opens the \"Today\" page; silent in quiet hours; cooldown prevents repeats);\n3. Tray \"Check study reminder\" or hotkey (default Ctrl+Alt+R) — check once right now (quiet hours exempted);\n4. Rhythm settings (daily goal / exam sprint) live in this plugin's settings; Practice and Question Radar share them via the asset gate.\n\n**Notes**: study decisions are deterministic rules (no LLM in the policy); the morning report is retired with the coach — the \"Today\" page is the only thing you need to read each day."
+      "study-coach.usage": "**What it does**: decides \"what should I learn now\" for you, and pokes you at the right moment.\n\n**How to use**:\n1. Sidebar \"Today\" page — the coach hands you a minimal effective set for today (budget first, not zeroing the backlog): every item carries its reason (overdue longest / weakest first), one click to practice;\n2. Due reminder: scans on a schedule and notifies past the threshold (click opens the \"Today\" page; silent in quiet hours; cooldown prevents repeats);\n3. Tray \"Check study reminder\" or hotkey (default Ctrl+Alt+R) — check once right now (quiet hours exempted);\n4. Rhythm settings (daily goal / exam sprint) live in this plugin's settings; Practice and Question Radar share them via the asset gate.\n\n**Notes**: study decisions are deterministic rules (no LLM in the policy); the morning report is retired with the coach — the \"Today\" page is the only thing you need to read each day.",
+      "study-coach.page.today": "Learn",
+      "study-coach.page.startPractice": "Start practice",
+      "study-coach.page.statsDocs": "Knowledge docs",
+      "study-coach.page.valueZeroDocs": "0 docs",
+      "study-coach.page.emptyTitle": "Start building study data",
+      "study-coach.page.emptyContent": "The question bank is empty, so the coach has nothing to schedule yet.\n\n- Deliver a fragment to the inbox from your phone and the agent will turn it into study documents\n- Or pick a document in the knowledge tree and start practicing\n\nOnce you start studying, this page gives you a minimal effective set every day: how much, what first, and why.",
+      "study-coach.page.lblDueToday": "Due today",
+      "study-coach.page.lblAnswered": "Answered today",
+      "study-coach.page.lblUsed": "Time on set",
+      "study-coach.page.unitDocs": "{n} docs",
+      "study-coach.page.unitQuestions": "{n} questions",
+      "study-coach.page.unitMinutes": "~{n} min",
+      "study-coach.page.lblNever": "Never started",
+      "study-coach.page.lblWeakConcepts": "Weak concepts",
+      "study-coach.page.relearnTitle": "Relearn zone ({n})",
+      "study-coach.page.relearnContent": "The relearn zone — not a debt, just waiting to be remembered again. (Data comes from the quiz-maker review scheduler, unrelated to the \"Mist\" plugin.)\n\nThese items have been due for over 14 days and faded out of nudging, the way long-term memory works: no guilt needed, and no need to clear them in one go. When you are ready, pick one and hit \"Relearn\" — the coach will quiz you on the spot; answering opens a new review trajectory and keeps all previous attempt records untouched. If you are not up to it, leave them be — shelving is not a burden.",
+      "study-coach.page.relearnTableTitle": "Relearn docs (longest shelved first)",
+      "study-coach.page.colDoc": "Doc",
+      "study-coach.page.colFogDays": "Days shelved",
+      "study-coach.page.colAccuracy": "Accuracy",
+      "study-coach.page.relearnAction": "Relearn",
+      "study-coach.page.planTitle": "Today's minimal effective set",
+      "study-coach.page.planEmptyContent": "Nothing scheduled within budget — dues are cleared or today's goal is met. Rest is part of training; the coach will re-plan tomorrow.",
+      "study-coach.page.reasonGap": "Knowledge gap · revisit the source doc first",
+      "study-coach.page.reasonOverdue": "{n} days overdue",
+      "study-coach.page.reasonDue": "Due today",
+      "study-coach.page.suffixRusty": " · rusty, pick it back up",
+      "study-coach.page.suffixWeak": " · weak",
+      "study-coach.page.carriedNote": "…{n} more due docs are queued for later (budget first — no need to zero the list in one day).",
+      "study-coach.page.planContent": "Planned around your daily goal of {goal} questions — finish these {count} items and you are done for today:\n\n{lines}",
+      "study-coach.page.goPracticeTitle": "Practice",
+      "study-coach.page.goPracticeContent": "Hit \"Start practice\" at the top right — the coach's order is the suggested answering order (knowledge gaps revisit sources first, rusty items come back sooner, and the oldest/weakest are at the front).",
+      "study-coach.signal.reviewDue": "{n} documents due for review today",
+      "study-coach.signal.reviewDue.desc": "Due by spaced repetition",
+      "study-coach.signal.goReview": "Review"
     }
+  },
+  "surfaces": {
+    "mobile": "full"
   },
   "category": "复习记忆",
   "tags": [
@@ -214,5 +288,19 @@
         }
       }
     ]
-  }
+  },
+  "baizeSignals": [
+    {
+      "id": "review-due",
+      "kind": "action",
+      "priority": 40,
+      "title": "$t{study-coach.signal.reviewDue}",
+      "detail": "$t{study-coach.signal.reviewDue.desc}",
+      "action": "$t{study-coach.signal.goReview}",
+      "route": "/learn/today",
+      "read": {
+        "method": "pageDueBadge"
+      }
+    }
+  ]
 }
