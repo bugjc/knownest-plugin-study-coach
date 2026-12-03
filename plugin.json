@@ -1,7 +1,7 @@
 {
   "id": "study-coach",
   "name": "学习教练",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "description": "学习教练：把学习闭环的「状态→决策→触达」收敛为一个控制器——今日最小有效集（预算优先的决策内核）+ 到期阈值触达 + 学习节奏权威（每日目标/考试冲刺/清偿保险丝，经 rhythm-config 资产供练习与题源雷达共用）。2026-10-26 由复习提醒/晨报管家/复盘/错因分析官四插件删除式合并而来（未上线，无兼容包袱）",
   "usage": "$t{study-coach.usage}",
   "entry": "index.js",
@@ -175,7 +175,8 @@
       "study-coach.page.goPracticeContent": "点右上「开始练习」一键开练——教练排出的顺序就是建议作答顺序（知识断层最先回源、生疏提前捡回，逾期最久、最薄弱的也在前）。",
       "study-coach.signal.reviewDue": "今日有 {n} 篇文档待复习",
       "study-coach.signal.reviewDue.desc": "按遗忘曲线到期",
-      "study-coach.signal.goReview": "去复习"
+      "study-coach.signal.goReview": "去复习",
+      "学习教练：把学习闭环的「状态→决策→触达」收敛为一个控制器——今日最小有效集（预算优先的决策内核）+ 到期阈值触达 + 学习节奏权威（每日目标/考试冲刺/清偿保险丝，经 rhythm-config 资产供练习与题源雷达共用）。2026-10-26 由复习提醒/晨报管家/复盘/错因分析官四插件删除式合并而来（未上线，无兼容包袱）": "学习教练：把学习闭环的「状态→决策→触达」收敛为一个控制器——今日最小有效集（预算优先的决策内核）+ 到期阈值触达 + 学习节奏权威（每日目标/考试冲刺/清偿保险丝，经 rhythm-config 资产供练习与题源雷达共用）。2026-10-26 由复习提醒/晨报管家/复盘/错因分析官四插件删除式合并而来（未上线，无兼容包袱）"
     },
     "en-US": {
       "study-coach.display-name": "Study Coach",
@@ -243,7 +244,8 @@
       "study-coach.page.goPracticeContent": "Hit \"Start practice\" at the top right — the coach's order is the suggested answering order (knowledge gaps revisit sources first, rusty items come back sooner, and the oldest/weakest are at the front).",
       "study-coach.signal.reviewDue": "{n} documents due for review today",
       "study-coach.signal.reviewDue.desc": "Due by spaced repetition",
-      "study-coach.signal.goReview": "Review"
+      "study-coach.signal.goReview": "Review",
+      "学习教练：把学习闭环的「状态→决策→触达」收敛为一个控制器——今日最小有效集（预算优先的决策内核）+ 到期阈值触达 + 学习节奏权威（每日目标/考试冲刺/清偿保险丝，经 rhythm-config 资产供练习与题源雷达共用）。2026-10-26 由复习提醒/晨报管家/复盘/错因分析官四插件删除式合并而来（未上线，无兼容包袱）": "Study Coach: collapses the learning loop's \"state → decision → outreach\" into one controller — today's minimal effective set (a budget-first decision kernel) + due-threshold outreach + study-rhythm authority (daily goal / exam sprint / payoff fuse, shared with practice and the question-radar via the rhythm-config asset). Merged on 2026-10-26 from four plugins (review reminder / morning-report butler / review butler / mistake-analysis officer; pre-launch, no compatibility baggage)."
     }
   },
   "surfaces": {
